@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>noesis — Claude token reconciliation</title>
+<style>
+:root{--bg:#0e1116;--panel:#161b22;--pan2:#1c2230;--ink:#e6edf3;--mut:#8b98a9;--line:#2a3444;
+--a:#4c9be8;--b:#e8874c;--c:#e8c84c;--d:#7ee081;--r:#e8646b;--v:#b48ce8;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:23px;margin:0 0 2px}h2{font-size:16px;margin:30px 0 10px;color:var(--ink)}
+.sub{color:var(--mut);font-size:13px;margin-bottom:4px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:20px 0}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi .v{font-size:26px;font-weight:650;letter-spacing:-.5px}
+.kpi .l{color:var(--mut);font-size:12px;margin-top:2px}
+.kpi .n{color:var(--mut);font-size:11px;margin-top:6px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:14px 0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tabs button{background:var(--pan2);color:var(--mut);border:1px solid var(--line);border-radius:7px;padding:5px 11px;cursor:pointer;font-size:12.5px}
+.tabs button.on{background:var(--a);color:#04121f;border-color:var(--a);font-weight:600}
+svg{width:100%;height:auto;display:block}
+.bar{cursor:default}
+.axis{fill:var(--mut);font-size:10px}
+.gl{stroke:var(--line);stroke-width:1}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11px;background:var(--pan2);border:1px solid var(--line)}
+.op5{color:var(--a)}.fab{color:var(--b)}.o47{color:var(--v)}.son{color:var(--d)}.o48{color:var(--c)}
+.find{background:var(--pan2);border-left:3px solid var(--a);padding:10px 14px;border-radius:0 8px 8px 0;margin:10px 0}
+.find.warn{border-color:var(--b)}.find.hot{border-color:var(--r)}
+.mut{color:var(--mut)}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.small{font-size:12px;color:var(--mut)}
+a{color:var(--a)}
+.foot{color:var(--mut);font-size:11.5px;margin-top:30px;border-top:1px solid var(--line);padding-top:14px}
+</style></head><body><div class="wrap">
+<h1>noesis — Claude token reconciliation</h1>
+<div class="sub">All Claude Code sessions on this host, from their transcripts. Generated 2026-08-28 · ground truth = <span class="mono">~/.claude/projects/**/*.jsonl</span> · <span id="scan"></span></div>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="find hot"><b>Headline:</b> the week's burn was not "buzz.techne.coop" the channel. It was <b>automation churn</b> — two cron monitors added <b>Aug 22</b> that each spin up a <i>full</i> <span class="mono">main</span> agent session on a short interval (~390 sessions/day vs ~4 before), every one re-priming the entire workspace bootstrap into a fresh cache — layered on top of <b>opus-5 being the primary model</b> on the two heaviest build days (Aug 24, Aug 26), at 5&times; the output price of Sonnet.</div>
+
+<h2>Daily consumption</h2>
+<div class="panel">
+<div class="tabs" id="tabs">
+<button data-m="cost" class="on">Notional cost&nbsp;$</button>
+<button data-m="cache_create">Cache-creation (M)</button>
+<button data-m="output">Output tokens (M)</button>
+<button data-m="raw">Raw total (M)</button>
+<button data-m="cron_fires">Cron fires</button>
+<button data-m="new_sessions">New sessions</button>
+</div>
+<div id="chart"></div>
+<div class="small" style="margin-top:8px">Bars from <b>Aug 22</b> onward (this week) are highlighted. Cost bars are stacked by model.</div>
+<div class="legend" id="mlegend"></div>
+</div>
+
+<h2>Where it went — by model</h2>
+<div class="panel"><table id="mtab"><thead><tr><th>Model</th><th class="n">Notional cost</th><th class="n">Output (M)</th><th class="n">Cache-create (M)</th><th class="n">Cache-read (M)</th></tr></thead><tbody></tbody></table>
+<div class="small" style="margin-top:8px">Model was the primary lever. Runtime primary flipped Fable5&rarr;Opus5 (Aug 19&ndash;23 window) then Opus5&rarr;Fable5 (Aug 26 20:56 UTC). Opus days cost 2&ndash;4&times; Fable days for comparable work.</div></div>
+
+<h2>By workstream (project dir)</h2>
+<div class="panel"><table id="ptab"><thead><tr><th>Project directory</th><th class="n">Notional cost</th><th class="n">Raw tok (M)</th></tr></thead><tbody></tbody></table>
+<div class="small" style="margin-top:8px">Cron/monitor sessions run with cwd = the workspace, so their cost is folded into <span class="mono">-home-openclaw--openclaw-workspace</span> — which is why it dwarfs the rest.</div></div>
+
+<h2>What actually spiked — the churn</h2>
+<div class="panel">
+<div class="find warn"><b>Cron fires/day:</b> 4 (Aug 15&ndash;21) &rarr; 60 (Aug 22, partial) &rarr; <b>~390/day</b> (Aug 23&ndash;27). Since Aug 20: <b>buzz-publish-monitor 1,521 fires</b> (every 5&nbsp;min), buzz-announcement-sync 529, plus circadian/dream jobs.</div>
+<div class="find"><b>Why each fire is expensive:</b> every cron fire targets <span class="mono">main</span> and runs as its own agent session. A fresh session pays full <b>cache-creation</b> on the entire bootstrap (AGENTS + SOUL + MEMORY + TOOLS + IDENTITY + USER — already near its truncation cap) plus the system/tool schema, then does seconds of work. ~390&times;/day &asymp; the 16&ndash;29M cache-creation tokens/day seen Aug 23&ndash;27.</div>
+<div class="find"><b>Cheapest fix, biggest saving:</b> move <span class="mono">buzz-publish-monitor</span> off a full <span class="mono">main</span>-session cron. Options: a <span class="mono">trigger.script</span> gate so it only spins a session when the journal actually shows a silent-turn (its own documented upgrade path), a systemd user timer running the plain Python check with no LLM at all, or a longer interval. Same for buzz-announcement-sync.</div>
+</div>
+
+<h2>Top 20 sessions by cost</h2>
+<div class="panel" style="overflow-x:auto"><table id="ttab"><thead><tr><th>When (UTC)</th><th>Model</th><th class="n">Cost</th><th class="n">Turns</th><th class="n">Output (K)</th><th>Project</th></tr></thead><tbody></tbody></table></div>
+
+<div class="foot" id="foot"></div>
+</div>
+<script>
+const D={"scan":{"files":3099,"records":105797,"assistant_turns_with_usage":42719,"bad_lines":1},"daily":[{"date":"2026-07-29","raw":5.5,"cache_read":4.5,"cache_create":0.87,"output":0.087,"input":0.0,"cost":2.42,"new_sessions":2,"cron_fires":0,"by_model":{"claude-sonnet-5":2.42}},{"date":"2026-07-30","raw":14.9,"cache_read":13.6,"cache_create":1.08,"output":0.154,"input":0.0,"cost":15.08,"new_sessions":3,"cron_fires":1,"by_model":{"claude-opus-5":15.08}},{"date":"2026-07-31","raw":12.7,"cache_read":12.1,"cache_create":0.38,"output":0.151,"input":0.0,"cost":0,"new_sessions":1,"cron_fires":0,"by_model":{}},{"date":"2026-08-01","raw":19.4,"cache_read":17.0,"cache_create":2.23,"output":0.164,"input":0.0,"cost":87.99,"new_sessions":10,"cron_fires":0,"by_model":{"claude-sonnet-5":20.76,"claude-fable-5":7.13,"claude-opus-5":58.35,"claude-opus-4-8":1.75}},{"date":"2026-08-02","raw":1.5,"cache_read":1.2,"cache_create":0.21,"output":0.028,"input":0.0,"cost":7.95,"new_sessions":1,"cron_fires":1,"by_model":{"claude-fable-5":7.95}},{"date":"2026-08-03","raw":22.8,"cache_read":21.5,"cache_create":1.18,"output":0.177,"input":0.0,"cost":0,"new_sessions":1,"cron_fires":0,"by_model":{}},{"date":"2026-08-04","raw":51.3,"cache_read":46.7,"cache_create":4.25,"output":0.355,"input":0.0,"cost":0,"new_sessions":1,"cron_fires":0,"by_model":{}},{"date":"2026-08-05","raw":51.3,"cache_read":49.6,"cache_create":1.49,"output":0.206,"input":0.0,"cost":4.37,"new_sessions":1,"cron_fires":1,"by_model":{"claude-fable-5":4.37}},{"date":"2026-08-07","raw":251.3,"cache_read":238.7,"cache_create":11.11,"output":1.496,"input":0.029,"cost":866.83,"new_sessions":17,"cron_fires":0,"by_model":{"claude-fable-5":692.32,"claude-opus-5":162.11,"claude-opus-4-8":9.93,"claude-sonnet-5":2.47}},{"date":"2026-08-08","raw":66.0,"cache_read":57.5,"cache_create":7.79,"output":0.708,"input":0.002,"cost":407.47,"new_sessions":6,"cron_fires":1,"by_model":{"claude-fable-5":192.11,"claude-opus-4-7":206.87,"claude-opus-4-8":8.49}},{"date":"2026-08-09","raw":270.2,"cache_read":254.8,"cache_create":13.76,"output":1.634,"input":0.003,"cost":797.61,"new_sessions":22,"cron_fires":3,"by_model":{"claude-fable-5":554.78,"claude-opus-5":242.82}},{"date":"2026-08-10","raw":203.8,"cache_read":193.1,"cache_create":9.43,"output":1.216,"input":0.036,"cost":526.97,"new_sessions":26,"cron_fires":3,"by_model":{"claude-opus-5":419.74,"claude-opus-4-7":107.23}},{"date":"2026-08-11","raw":4.2,"cache_read":3.8,"cache_create":0.46,"output":0.026,"input":0.0,"cost":16.1,"new_sessions":4,"cron_fires":4,"by_model":{"claude-opus-5":16.1}},{"date":"2026-08-12","raw":183.0,"cache_read":174.4,"cache_create":7.75,"output":0.768,"input":0.043,"cost":399.99,"new_sessions":19,"cron_fires":3,"by_model":{"claude-opus-5":327.69,"claude-opus-4-7":72.3}},{"date":"2026-08-13","raw":448.0,"cache_read":420.8,"cache_create":24.88,"output":2.052,"input":0.354,"cost":1345.21,"new_sessions":89,"cron_fires":3,"by_model":{"claude-opus-5":1306.03,"claude-opus-4-7":34.8,"claude-fable-5":4.38}},{"date":"2026-08-14","raw":324.2,"cache_read":302.2,"cache_create":19.9,"output":1.596,"input":0.487,"cost":639.96,"new_sessions":144,"cron_fires":5,"by_model":{"claude-opus-5":614.74,"claude-opus-4-7":25.22}},{"date":"2026-08-15","raw":52.9,"cache_read":46.4,"cache_create":6.33,"output":0.189,"input":0.001,"cost":524.56,"new_sessions":11,"cron_fires":3,"by_model":{"claude-opus-4-8":0.31,"claude-opus-4-7":67.92,"claude-opus-5":30.46,"claude-fable-5":425.87}},{"date":"2026-08-16","raw":108.1,"cache_read":98.9,"cache_create":8.73,"output":0.439,"input":0.001,"cost":310.72,"new_sessions":14,"cron_fires":3,"by_model":{"claude-fable-5":310.72}},{"date":"2026-08-17","raw":284.9,"cache_read":270.9,"cache_create":12.38,"output":1.596,"input":0.005,"cost":697.87,"new_sessions":39,"cron_fires":5,"by_model":{"claude-opus-4-8":0.55,"claude-fable-5":522.72,"claude-opus-5":174.6}},{"date":"2026-08-18","raw":107.6,"cache_read":101.6,"cache_create":5.19,"output":0.743,"input":0.001,"cost":215.66,"new_sessions":16,"cron_fires":4,"by_model":{"claude-fable-5":207.16,"claude-opus-5":8.5}},{"date":"2026-08-19","raw":254.5,"cache_read":230.3,"cache_create":22.54,"output":1.619,"input":0.034,"cost":1006.57,"new_sessions":66,"cron_fires":4,"by_model":{"claude-opus-5":867.14,"claude-fable-5":114.95,"claude-opus-4-8":24.48}},{"date":"2026-08-20","raw":125.7,"cache_read":117.4,"cache_create":7.44,"output":0.808,"input":0.005,"cost":418.26,"new_sessions":33,"cron_fires":4,"by_model":{"claude-opus-5":325.08,"claude-fable-5":53.69,"claude-opus-4-7":39.5}},{"date":"2026-08-21","raw":112.2,"cache_read":106.0,"cache_create":5.65,"output":0.541,"input":0.027,"cost":334.2,"new_sessions":32,"cron_fires":4,"by_model":{"claude-opus-5":334.2}},{"date":"2026-08-22","raw":324.3,"cache_read":301.3,"cache_create":21.36,"output":1.637,"input":0.005,"cost":944.87,"new_sessions":110,"cron_fires":60,"by_model":{"claude-fable-5":309.19,"claude-opus-4-7":571.17,"claude-opus-5":59.45,"claude-sonnet-5":5.06}},{"date":"2026-08-23","raw":191.7,"cache_read":166.6,"cache_create":24.38,"output":0.651,"input":0.01,"cost":524.01,"new_sessions":401,"cron_fires":391,"by_model":{"claude-fable-5":293.78,"claude-opus-5":130.04,"claude-opus-4-7":77.42,"claude-sonnet-5":5.38,"claude-opus-4-8":17.4}},{"date":"2026-08-24","raw":344.1,"cache_read":312.4,"cache_create":29.21,"output":2.008,"input":0.516,"cost":1281.94,"new_sessions":437,"cron_fires":389,"by_model":{"claude-opus-5":1229.57,"claude-opus-4-8":35.78,"claude-sonnet-5":16.59}},{"date":"2026-08-25","raw":95.2,"cache_read":78.9,"cache_create":16.02,"output":0.27,"input":0.003,"cost":434.13,"new_sessions":392,"cron_fires":390,"by_model":{"claude-opus-5":420.72,"claude-opus-4-8":7.6,"claude-sonnet-5":5.8}},{"date":"2026-08-26","raw":394.7,"cache_read":364.1,"cache_create":28.46,"output":2.142,"input":0.05,"cost":1249.01,"new_sessions":441,"cron_fires":389,"by_model":{"claude-fable-5":327.03,"claude-opus-5":916.76,"claude-sonnet-5":5.22}},{"date":"2026-08-27","raw":68.6,"cache_read":45.1,"cache_create":23.32,"output":0.159,"input":0.003,"cost":498.52,"new_sessions":391,"cron_fires":389,"by_model":{"claude-opus-4-8":265.2,"claude-fable-5":228.73,"claude-sonnet-5":4.59}},{"date":"2026-08-28","raw":13.5,"cache_read":9.9,"cache_create":3.53,"output":0.055,"input":0.0,"cost":74.04,"new_sessions":54,"cron_fires":54,"by_model":{"claude-opus-4-8":71.25,"claude-sonnet-5":2.79}}],"models":[{"model":"claude-opus-5","cost":7659.18,"output":13.29,"cache_create":165.2,"cache_read":2362.1},{"model":"claude-fable-5","cost":4256.89,"output":7.93,"cache_create":97.6,"cache_read":1221.2},{"model":"claude-opus-4-7","cost":1202.44,"output":1.67,"cache_create":29.4,"cache_read":350.3},{"model":"claude-opus-4-8","cost":442.73,"output":0.15,"cache_create":19.7,"cache_read":41.5},{"model":"claude-sonnet-5","cost":71.08,"output":0.63,"cache_create":9.4,"cache_read":86.3}],"projects":[{"proj":"-home-openclaw--openclaw-workspace","cost":11481.36,"raw":3694.8},{"proj":"subagents","cost":1971.25,"raw":646.0},{"proj":"-home-openclaw--openclaw-workspace-techne-coop--wt-PLAINSPEAK","cost":109.27,"raw":38.8},{"proj":"-home-openclaw--openclaw-workspace-techne-coop","cost":70.0,"raw":28.5},{"proj":"-home-openclaw","cost":0.43,"raw":0.1}],"top":[{"cost":421.85,"date":"2026-08-15 22:08","model":"claude-fable-5","turns":479,"proj":"-home-openclaw--openclaw-workspace","output":476,"cache_create":7.8},{"cost":332.16,"date":"2026-08-07 17:26","model":"claude-fable-5","turns":394,"proj":"-home-openclaw--openclaw-workspace","output":530,"cache_create":7.3},{"cost":269.36,"date":"2026-08-09 04:08","model":"claude-fable-5","turns":427,"proj":"-home-openclaw--openclaw-workspace","output":374,"cache_create":5.5},{"cost":234.68,"date":"2026-08-22 20:03","model":"claude-opus-4-7","turns":317,"proj":"-home-openclaw--openclaw-workspace","output":226,"cache_create":5.4},{"cost":206.87,"date":"2026-08-08 15:51","model":"claude-opus-4-7","turns":396,"proj":"-home-openclaw--openclaw-workspace","output":331,"cache_create":4.0},{"cost":178.74,"date":"2026-08-09 21:54","model":"claude-opus-5","turns":376,"proj":"-home-openclaw--openclaw-workspace","output":342,"cache_create":2.6},{"cost":169.58,"date":"2026-08-24 16:00","model":"claude-opus-5","turns":336,"proj":"-home-openclaw--openclaw-workspace","output":174,"cache_create":2.9},{"cost":167.67,"date":"2026-08-19 01:04","model":"claude-opus-5","turns":250,"proj":"-home-openclaw--openclaw-workspace","output":208,"cache_create":4.2},{"cost":163.63,"date":"2026-08-16 17:37","model":"claude-fable-5","turns":177,"proj":"-home-openclaw--openclaw-workspace","output":93,"cache_create":5.0},{"cost":162.11,"date":"2026-08-07 21:57","model":"claude-opus-5","turns":472,"proj":"-home-openclaw--openclaw-workspace","output":317,"cache_create":1.6},{"cost":159.67,"date":"2026-08-12 15:58","model":"claude-opus-5","turns":334,"proj":"-home-openclaw--openclaw-workspace","output":234,"cache_create":2.0},{"cost":157.82,"date":"2026-08-13 17:15","model":"claude-opus-5","turns":334,"proj":"-home-openclaw--openclaw-workspace","output":182,"cache_create":1.9},{"cost":157.15,"date":"2026-08-08 20:37","model":"claude-fable-5","turns":234,"proj":"-home-openclaw--openclaw-workspace","output":469,"cache_create":4.0},{"cost":152.64,"date":"2026-08-13 19:48","model":"claude-opus-5","turns":228,"proj":"-home-openclaw--openclaw-workspace","output":229,"cache_create":3.7},{"cost":118.82,"date":"2026-08-19 03:44","model":"claude-opus-5","turns":275,"proj":"-home-openclaw--openclaw-workspace","output":222,"cache_create":1.5},{"cost":116.77,"date":"2026-08-07 18:35","model":"claude-fable-5","turns":209,"proj":"-home-openclaw--openclaw-workspace","output":354,"cache_create":1.2},{"cost":108.67,"date":"2026-08-24 15:58","model":"claude-opus-5","turns":293,"proj":"-home-openclaw--openclaw-workspace","output":174,"cache_create":1.4},{"cost":103.94,"date":"2026-08-07 17:29","model":"claude-fable-5","turns":199,"proj":"-home-openclaw--openclaw-workspace","output":274,"cache_create":2.1},{"cost":92.83,"date":"2026-08-22 20:58","model":"claude-opus-4-7","turns":206,"proj":"-home-openclaw--openclaw-workspace","output":156,"cache_create":1.5},{"cost":87.57,"date":"2026-08-17 20:27","model":"claude-fable-5","turns":164,"proj":"-home-openclaw--openclaw-workspace","output":104,"cache_create":1.9}],"week_cost":5006.52,"alltime_cost":13632.31,"week_output":6.92,"week_cache_create":146.3,"week_cron":2062,"week_sessions":2226};
+const M=['claude-opus-5','claude-fable-5','claude-opus-4-7','claude-opus-4-8','claude-sonnet-5'];
+const MC={'claude-opus-5':'#4c9be8','claude-fable-5':'#e8874c','claude-opus-4-7':'#b48ce8','claude-opus-4-8':'#e8c84c','claude-sonnet-5':'#7ee081'};
+const short=m=>m.replace('claude-','');
+document.getElementById('scan').textContent=D.scan.files+' sessions · '+D.scan.assistant_turns_with_usage.toLocaleString()+' billed turns · '+D.scan.records.toLocaleString()+' records';
+const fmt$=n=>'$'+n.toLocaleString(undefined,{maximumFractionDigits:0});
+const kpis=[
+ ['week_cost','This week (Aug 22–28)','notional $, session-attributed',true],
+ ['alltime_cost','All-time (from Jul 29)','notional $',true],
+ ['week_cache_create','Week cache-creation','M tokens · the expensive class',false,'M'],
+ ['week_cron','Week cron fires','full main sessions spun',false,''],
+];
+document.getElementById('kpis').innerHTML=kpis.map(k=>{
+ let v=D[k[0]];let disp=k[3]?fmt$(v):(v.toLocaleString()+(k[4]||''));
+ return `<div class="kpi"><div class="v">${disp}</div><div class="l">${k[1]}</div><div class="n">${k[2]}</div></div>`;
+}).join('');
+
+// chart
+let metric='cost';
+function draw(){
+ const data=D.daily, W=1040,H=300,pad={l:44,r:10,t:12,b:46};
+ const iw=W-pad.l-pad.r, ih=H-pad.t-pad.b;
+ let max=0; data.forEach(d=>{max=Math.max(max, metric==='cost'?d.cost:d[metric])});
+ max=max*1.08||1;
+ const bw=iw/data.length;
+ let g='';
+ // gridlines
+ for(let i=0;i<=4;i++){let y=pad.t+ih*i/4;let val=max*(1-i/4);
+   g+=`<line class="gl" x1="${pad.l}" y1="${y}" x2="${W-pad.r}" y2="${y}"/>`;
+   g+=`<text class="axis" x="${pad.l-6}" y="${y+3}" text-anchor="end">${metric==='cost'?'$'+Math.round(val):(val>=10?Math.round(val):val.toFixed(1))}</text>`;}
+ data.forEach((d,i)=>{
+   const x=pad.l+i*bw+2, w=bw-4;
+   const week=d.date>='2026-08-22';
+   if(metric==='cost'){
+     let acc=0;
+     M.forEach(m=>{const c=(d.by_model||{})[m]||0; if(c<=0)return;
+       const h=ih*c/max, y=pad.t+ih-acc-h; acc+=h;
+       g+=`<rect class="bar" x="${x}" y="${y}" width="${w}" height="${Math.max(0,h)}" fill="${MC[m]}" opacity="${week?1:.5}"><title>${d.date} · ${short(m)} · $${c}</title></rect>`;});
+   }else{
+     const val=d[metric], h=ih*val/max, y=pad.t+ih-h;
+     const col=metric==='cron_fires'||metric==='new_sessions'?'#e8646b':(metric==='cache_create'?'#e8874c':(metric==='output'?'#7ee081':'#4c9be8'));
+     g+=`<rect class="bar" x="${x}" y="${y}" width="${w}" height="${Math.max(0,h)}" fill="${col}" opacity="${week?1:.45}"><title>${d.date}: ${val}</title></rect>`;
+   }
+   if(i%2===0||data.length<20){const lab=d.date.slice(5);
+     g+=`<text class="axis" x="${x+w/2}" y="${H-pad.b+16}" text-anchor="middle" transform="rotate(45 ${x+w/2} ${H-pad.b+16})">${lab}</text>`;}
+ });
+ document.getElementById('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+ document.getElementById('mlegend').innerHTML= metric==='cost'? M.map(m=>`<span><i style="background:${MC[m]}"></i>${short(m)}</span>`).join(''):'';
+}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('on'));
+ b.classList.add('on'); metric=b.dataset.m; draw();
+});
+draw();
+
+const cls={'claude-opus-5':'op5','claude-fable-5':'fab','claude-opus-4-7':'o47','claude-opus-4-8':'o48','claude-sonnet-5':'son'};
+document.querySelector('#mtab tbody').innerHTML=D.models.map(r=>
+ `<tr><td class="${cls[r.model]||''}">${short(r.model)}</td><td class="n">${fmt$(r.cost)}</td><td class="n">${r.output}</td><td class="n">${r.cache_create}</td><td class="n">${r.cache_read}</td></tr>`).join('');
+document.querySelector('#ptab tbody').innerHTML=D.projects.map(r=>
+ `<tr><td class="mono" style="font-size:11.5px">${r.proj}</td><td class="n">${fmt$(r.cost)}</td><td class="n">${r.raw}</td></tr>`).join('');
+document.querySelector('#ttab tbody').innerHTML=D.top.map(r=>
+ `<tr><td class="mono">${r.date}</td><td class="${cls[r.model]||''}">${short(r.model)}</td><td class="n">$${r.cost}</td><td class="n">${r.turns}</td><td class="n">${r.output}</td><td class="mono" style="font-size:11px">${r.proj}</td></tr>`).join('');
+
+document.getElementById('foot').innerHTML=
+ '<b>Method &amp; caveats.</b> Ground truth is raw token counts per assistant turn from the Claude Code transcripts (input, cache-creation, cache-read, output). '+
+ '&bull; <b>Notional cost is a proxy, not a bill</b> — this is a Max&nbsp;20&times; subscription; cost weights use published Anthropic API rates (Opus $15/$75/$18.75/$1.50; Sonnet $3/$15/$3.75/$0.30 per MTok in/out/cache-write/cache-read) as a stand-in for plan-quota weight. '+
+ '&bull; <b>Fable&nbsp;5 pricing is unverified</b> — assumed Opus-tier here; if Fable is cheaper, Fable rows and days are overstated. '+
+ '&bull; Cache-read is ~90% of raw tokens but the cheapest class, so "raw total" overstates burn; cost and cache-creation are the honest views. '+
+ '&bull; Per-session cost is attributed to the session\'s last-activity day (sessions are near-always single-day). '+
+ '&bull; OpenAI embeddings (memory index) are billed separately and are not in this reconciliation.';
+</script></body></html>
